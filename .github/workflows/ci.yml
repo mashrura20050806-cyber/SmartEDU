@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://smartedu:smartedu-ci@localhost:5432/smartedu?schema=public
+      JWT_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+      RATE_LIMIT_DISABLED: 'true'
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: smartedu
+          POSTGRES_USER: smartedu
+          POSTGRES_PASSWORD: smartedu-ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U smartedu -d smartedu"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Generate the Prisma client and check the schema applies to a real database
+        run: |
+          npx prisma generate --schema server/prisma/schema.prisma
+          npx prisma db push --schema server/prisma/schema.prisma --skip-generate
+      - name: Lint
+        run: npm run lint
+      - name: Server tests (unit, RBAC matrix and API integration)
+        run: npm test --prefix server
+      - name: Build the web app
+        run: npm run build

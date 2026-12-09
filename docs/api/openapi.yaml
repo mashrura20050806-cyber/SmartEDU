@@ -1,0 +1,1142 @@
+openapi: 3.0.3
+info:
+  title: SmartEDU API
+  version: 1.0.0
+  description: |
+    REST API behind the SmartEDU school app. Every response uses one envelope:
+    `{ "data": <payload or null>, "error": null | { "message": "..." } }`.
+
+    Authentication is an HTTP-only session cookie (`smartedu_session`) set by `POST /auth/login`.
+    Authorisation is role-based: each operation lists the permission module and action it needs
+    (for example `MARKS` + `modify`). The matrix of role -> module -> view/write/modify is managed by
+    the administrator under **Permissions** and defaults to `server/src/config/defaultPermissions.js`.
+servers:
+  - url: http://localhost:4001/api/v1
+tags:
+  - name: Authentication
+  - name: Permissions
+  - name: People
+  - name: Classes
+  - name: Sections
+  - name: Subjects
+  - name: Teacher assignments
+  - name: Files & tasks
+  - name: Notices
+  - name: Marks
+  - name: Performance
+  - name: Submissions
+  - name: Notifications
+  - name: Audit log
+  - name: Attendance
+  - name: AI helper
+  - name: Task templates
+  - name: Dashboard
+  - name: Class information
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: smartedu_session
+  schemas:
+    Error:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties: { message: { type: string } }
+    Teacher:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string, nullable: true }
+    ClassInfo:
+      type: object
+      properties:
+        routine: { type: string, nullable: true }
+        syllabus: { type: string, nullable: true }
+        examNotes: { type: string, nullable: true }
+        remarks: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy:
+          type: object
+          nullable: true
+          properties: { id: { type: string }, name: { type: string } }
+    ClassOverview:
+      type: object
+      properties:
+        section: { type: object, properties: { id: { type: string }, name: { type: string } } }
+        schoolClass: { type: object, properties: { id: { type: string }, name: { type: string }, academicYear: { type: string } } }
+        classTeacher: { $ref: '#/components/schemas/Teacher' }
+        subjectTeachers:
+          type: array
+          items:
+            type: object
+            properties:
+              subject: { type: object, properties: { id: { type: string }, name: { type: string }, code: { type: string, nullable: true } } }
+              teachers: { type: array, items: { $ref: '#/components/schemas/Teacher' } }
+        info: { $ref: '#/components/schemas/ClassInfo' }
+        studentCount: { type: integer }
+        canEdit: { type: boolean, description: True for the section's class teacher, the principal and the administrator. }
+    GraphPoint:
+      type: object
+      properties:
+        label: { type: string, description: Assessment name (exam title, MT1, HY, MT2). }
+        percentage: { type: number }
+    PerformanceGraph:
+      type: object
+      properties:
+        overall: { type: array, items: { $ref: '#/components/schemas/GraphPoint' } }
+        subjects:
+          type: array
+          items:
+            type: object
+            properties:
+              subject: { type: string }
+              points: { type: array, items: { $ref: '#/components/schemas/GraphPoint' } }
+              average: { type: number }
+              latest: { type: number }
+              change: { type: number, nullable: true, description: Latest minus first percentage. }
+              trend: { type: string, enum: [improving, steady, declining], nullable: true }
+        summary:
+          type: object
+          properties:
+            average: { type: number, nullable: true }
+            best: { type: object, nullable: true, properties: { subject: { type: string }, average: { type: number } } }
+            weakest: { type: object, nullable: true, properties: { subject: { type: string }, average: { type: number } } }
+            overallChange: { type: number, nullable: true }
+            trend: { type: string, enum: [improving, steady, declining], nullable: true }
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+  responses:
+    Unauthorized: { description: Not signed in., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: The role lacks the required permission., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+security:
+  - sessionCookie: []
+paths:
+  /auth/generate-code:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/generate-code'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/registration-options:
+    get:
+      tags: [Authentication]
+      summary: 'GET /auth/registration-options'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/register'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/login'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/quick-accounts:
+    get:
+      tags: [Authentication]
+      summary: 'GET /auth/quick-accounts'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/quick-login:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/quick-login'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/logout'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: 'GET /auth/me'
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/password:
+    patch:
+      tags: [Authentication]
+      summary: 'PATCH /auth/password'
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/forgot-password'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/reset-password'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/forgot-code:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/forgot-code'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /auth/reset-code:
+    post:
+      tags: [Authentication]
+      summary: 'POST /auth/reset-code'
+      security: []
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+  /permissions/me:
+    get:
+      tags: [Permissions]
+      summary: 'GET /permissions/me'
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /permissions:
+    get:
+      tags: [Permissions]
+      summary: 'GET /permissions'
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /permissions/{role}/{module}:
+    parameters:
+      - { name: role, in: path, required: true, schema: { type: string } }
+      - { name: module, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Permissions]
+      summary: 'PUT /permissions/{role}/{module}'
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /users:
+    get:
+      tags: [People]
+      summary: 'GET /users'
+      x-permission: { module: USERS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [People]
+      summary: 'POST /users'
+      x-permission: { module: USERS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [People]
+      summary: 'PATCH /users/{id}'
+      x-permission: { module: USERS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}/approval:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [People]
+      summary: 'PATCH /users/{id}/approval'
+      x-roles: [ADMIN, PRINCIPAL]
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /classes:
+    get:
+      tags: [Classes]
+      summary: 'GET /classes'
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Classes]
+      summary: 'POST /classes'
+      x-permission: { module: CLASSES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /classes/standard-setup:
+    post:
+      tags: [Classes]
+      summary: 'POST /classes/standard-setup'
+      x-permission: { module: CLASSES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /classes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Classes]
+      summary: 'PATCH /classes/{id}'
+      x-permission: { module: CLASSES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections:
+    get:
+      tags: [Sections]
+      summary: 'GET /sections'
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Sections]
+      summary: 'POST /sections'
+      x-permission: { module: CLASSES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections/{id}/roster:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Sections]
+      summary: 'GET /sections/{id}/roster'
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Sections]
+      summary: 'PATCH /sections/{id}'
+      x-permission: { module: CLASSES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections/{id}/students:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Sections]
+      summary: 'PUT /sections/{id}/students'
+      x-permission: { module: CLASSES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections/{id}/class-teacher:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Sections]
+      summary: 'PUT /sections/{id}/class-teacher'
+      x-permission: { module: ASSIGNMENTS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sections/{id}/term-marks:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Sections]
+      summary: 'PUT /sections/{id}/term-marks'
+      x-permission: { module: MARKS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /subjects:
+    get:
+      tags: [Subjects]
+      summary: 'GET /subjects'
+      x-permission: { module: SUBJECTS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Subjects]
+      summary: 'POST /subjects'
+      x-permission: { module: SUBJECTS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /subjects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Subjects]
+      summary: 'PATCH /subjects/{id}'
+      x-permission: { module: SUBJECTS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /assignments:
+    get:
+      tags: [Teacher assignments]
+      summary: 'GET /assignments'
+      x-permission: { module: ASSIGNMENTS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Teacher assignments]
+      summary: 'POST /assignments'
+      x-permission: { module: ASSIGNMENTS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /assignments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Teacher assignments]
+      summary: 'PATCH /assignments/{id}'
+      x-permission: { module: ASSIGNMENTS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files:
+    get:
+      tags: [Files & tasks]
+      summary: 'GET /files'
+      x-permission: { module: FILES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Files & tasks]
+      summary: 'POST /files'
+      x-permission: { module: FILES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Files & tasks]
+      summary: 'GET /files/{id}'
+      x-permission: { module: FILES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Files & tasks]
+      summary: 'PATCH /files/{id}'
+      x-permission: { module: FILES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Files & tasks]
+      summary: 'DELETE /files/{id}'
+      x-permission: { module: FILES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Files & tasks]
+      summary: 'GET /files/{id}/download'
+      x-permission: { module: FILES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{id}/duplicate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Files & tasks]
+      summary: 'POST /files/{id}/duplicate'
+      x-permission: { module: FILES, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{fileId}/submissions:
+    parameters:
+      - { name: fileId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Files & tasks]
+      summary: 'POST /files/{fileId}/submissions'
+      x-permission: { module: SUBMISSIONS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [Files & tasks]
+      summary: 'GET /files/{fileId}/submissions'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{fileId}/submissions/unsubmit:
+    parameters:
+      - { name: fileId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Files & tasks]
+      summary: 'POST /files/{fileId}/submissions/unsubmit'
+      x-permission: { module: SUBMISSIONS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{fileId}/submissions/mine:
+    parameters:
+      - { name: fileId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Files & tasks]
+      summary: 'GET /files/{fileId}/submissions/mine'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /files/{fileId}/submissions/bulk-grade:
+    parameters:
+      - { name: fileId, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Files & tasks]
+      summary: 'PATCH /files/{fileId}/submissions/bulk-grade'
+      x-permission: { module: SUBMISSIONS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notices:
+    get:
+      tags: [Notices]
+      summary: 'GET /notices'
+      x-permission: { module: NOTICE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Notices]
+      summary: 'POST /notices'
+      x-permission: { module: NOTICE, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Notices]
+      summary: 'PATCH /notices/{id}'
+      x-permission: { module: NOTICE, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/terms/me:
+    get:
+      tags: [Marks]
+      summary: 'GET /marks/terms/me'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/me:
+    get:
+      tags: [Marks]
+      summary: 'GET /marks/me'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/struggling:
+    get:
+      tags: [Marks]
+      summary: 'GET /marks/struggling'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/exams:
+    get:
+      tags: [Marks]
+      summary: 'GET /marks/exams'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Marks]
+      summary: 'POST /marks/exams'
+      x-permission: { module: MARKS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/exams/{examId}/marks:
+    parameters:
+      - { name: examId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Marks]
+      summary: 'GET /marks/exams/{examId}/marks'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Marks]
+      summary: 'POST /marks/exams/{examId}/marks'
+      x-permission: { module: MARKS, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /marks/{markId}:
+    parameters:
+      - { name: markId, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Marks]
+      summary: 'PATCH /marks/{markId}'
+      x-permission: { module: MARKS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /performance/me:
+    get:
+      tags: [Performance]
+      summary: "The signed-in student's results plus the improvement graph series."
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /performance/students/{studentId}:
+    parameters:
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Performance]
+      summary: "A student's results and graph for staff inside that student's scope; students may only request themselves."
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /submissions/mine:
+    get:
+      tags: [Submissions]
+      summary: 'GET /submissions/mine'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /submissions/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Submissions]
+      summary: 'GET /submissions/{id}/download'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /submissions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Submissions]
+      summary: 'PATCH /submissions/{id}'
+      x-permission: { module: SUBMISSIONS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /submissions/{id}/comments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Submissions]
+      summary: 'GET /submissions/{id}/comments'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Submissions]
+      summary: 'POST /submissions/{id}/comments'
+      x-permission: { module: SUBMISSIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: 'GET /notifications'
+      x-permission: { module: NOTIFICATIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: 'GET /notifications/unread-count'
+      x-permission: { module: NOTIFICATIONS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Notifications]
+      summary: 'PATCH /notifications/{id}/read'
+      x-permission: { module: NOTIFICATIONS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: 'POST /notifications/read-all'
+      x-permission: { module: NOTIFICATIONS, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /audit-logs:
+    get:
+      tags: [Audit log]
+      summary: 'GET /audit-logs'
+      x-permission: { module: AUDIT, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/me:
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/me'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/sections:
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/sections'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/section/{sectionId}:
+    parameters:
+      - { name: sectionId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/section/{sectionId}'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Attendance]
+      summary: 'PUT /attendance/section/{sectionId}'
+      x-permission: { module: ATTENDANCE, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/section/{sectionId}/report:
+    parameters:
+      - { name: sectionId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/section/{sectionId}/report'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/staff/me:
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/staff/me'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/staff/check-in:
+    post:
+      tags: [Attendance]
+      summary: 'POST /attendance/staff/check-in'
+      x-permission: { module: ATTENDANCE, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/staff/check-out:
+    post:
+      tags: [Attendance]
+      summary: 'POST /attendance/staff/check-out'
+      x-permission: { module: ATTENDANCE, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/staff/report:
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/staff/report'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/staff:
+    get:
+      tags: [Attendance]
+      summary: 'GET /attendance/staff'
+      x-permission: { module: ATTENDANCE, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Attendance]
+      summary: 'PUT /attendance/staff'
+      x-permission: { module: ATTENDANCE, action: modify }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/status:
+    get:
+      tags: [AI helper]
+      summary: 'GET /ai/status'
+      x-permission: { module: AI, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/chat:
+    post:
+      tags: [AI helper]
+      summary: 'POST /ai/chat'
+      x-permission: { module: AI, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/task-draft:
+    post:
+      tags: [AI helper]
+      summary: 'POST /ai/task-draft'
+      x-permission: { module: AI, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/notice-draft:
+    post:
+      tags: [AI helper]
+      summary: 'POST /ai/notice-draft'
+      x-permission: { module: AI, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/improve:
+    post:
+      tags: [AI helper]
+      summary: 'POST /ai/improve'
+      x-permission: { module: AI, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/feedback:
+    post:
+      tags: [AI helper]
+      summary: 'POST /ai/feedback'
+      x-permission: { module: AI, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /task-templates:
+    get:
+      tags: [Task templates]
+      summary: 'GET /task-templates'
+      x-permission: { module: FILES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Task templates]
+      summary: 'POST /task-templates'
+      x-permission: { module: FILES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /task-templates/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Task templates]
+      summary: 'DELETE /task-templates/{id}'
+      x-permission: { module: FILES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /task-templates/{id}/apply:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Task templates]
+      summary: 'POST /task-templates/{id}/apply'
+      x-permission: { module: FILES, action: write }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: "The dashboard widgets the caller's role is entitled to, each with live counts and a short preview."
+      x-permission: { module: DASHBOARD, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /class-info/sections:
+    get:
+      tags: [Class information]
+      summary: 'Sections the caller may see: all for leadership, assigned sections for teachers, their own for students.'
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /class-info/me:
+    get:
+      tags: [Class information]
+      summary: "Class teacher, subject teachers and class information for the signed-in student's own section."
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /class-info/sections/{sectionId}:
+    parameters:
+      - { name: sectionId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Class information]
+      summary: "Overview of one section (teachers and class information). 404 when outside the caller's scope."
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Class information]
+      summary: "Edit routine, syllabus, exam notes and remarks. Only the section's class teacher, the principal or the administrator; recorded in the audit log."
+      x-permission: { module: CLASSES, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /class-info/sections/{sectionId}/progress:
+    parameters:
+      - { name: sectionId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Class information]
+      summary: 'Per-student progress (average, trend, attendance) for staff, with `page`, `limit`, `search` and `sort` (roll|name|average|attendance). Students are refused.'
+      x-permission: { module: MARKS, action: view }
+      responses:
+        '200':
+          description: Success. Body is the standard `{ data, error }` envelope.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
