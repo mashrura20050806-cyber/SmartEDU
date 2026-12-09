@@ -1,0 +1,51 @@
+const { Router } = require('express');
+const authRoutes = require('./auth.routes');
+const permissionRoutes = require('./permission.routes');
+const userRoutes = require('./user.routes');
+const classRoutes = require('./class.routes');
+const sectionRoutes = require('./section.routes');
+const subjectRoutes = require('./subject.routes');
+const assignmentRoutes = require('./assignment.routes');
+const fileRoutes = require('./file.routes');
+const noticeRoutes = require('./notice.routes');
+const marksRoutes = require('./marks.routes');
+const performanceRoutes = require('./performance.routes');
+const submissionRoutes = require('./submission.routes');
+const notificationRoutes = require('./notification.routes');
+const auditRoutes = require('./audit.routes');
+const attendanceRoutes = require('./attendance.routes');
+const aiRoutes = require('./ai.routes');
+const templateRoutes = require('./template.routes');
+const dashboardRoutes = require('./dashboard.routes');
+const classInfoRoutes = require('./classInfo.routes');
+const rolloverRoutes = require('./rollover.routes');
+const timetableRoutes = require('./timetable.routes');
+const { ok } = require('../utils/apiResponse');
+
+/** Every API route, mounted once, under whatever prefix app.js chooses (/api/v1). */
+const router = Router();
+
+router.get('/health', (_req, res) => ok(res, { status: 'ok' }));
+router.use('/auth', authRoutes);
+router.use('/permissions', permissionRoutes);
+router.use('/users', userRoutes);
+router.use('/classes', classRoutes);
+router.use('/sections', sectionRoutes);
+router.use('/subjects', subjectRoutes);
+router.use('/assignments', assignmentRoutes);
+router.use('/files', fileRoutes);
+router.use('/notices', noticeRoutes);
+router.use('/marks', marksRoutes);
+router.use('/performance', performanceRoutes);
+router.use('/submissions', submissionRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/audit-logs', auditRoutes);
+router.use('/attendance', attendanceRoutes);
+router.use('/ai', aiRoutes);
+router.use('/task-templates', templateRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/class-info', classInfoRoutes);
+router.use('/rollover', rolloverRoutes);
+router.use('/timetable', timetableRoutes);
+
+module.exports = router;

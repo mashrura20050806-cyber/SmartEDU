@@ -1,0 +1,43 @@
+{
+  "name": "@smartedu/server",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed": "node prisma/seed.js",
+    "seed:demo": "node prisma/seed-demo.js",
+    "test": "node --test tests/unit/*.test.js tests/rbac/*.test.js tests/integration/*.test.js",
+    "lint": "eslint src",
+    "seed:all": "node prisma/seed.js && node prisma/seed-demo.js",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=240000 tests/e2e/*.e2e.test.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-functions=80 tests/unit/*.test.js tests/rbac/*.test.js",
+    "test:coverage:all": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-functions=80 tests/unit/*.test.js tests/rbac/*.test.js tests/integration/*.test.js",
+    "test:e2e:coverage": "node scripts/e2e-coverage.js",
+    "start:coverage": "NODE_V8_COVERAGE=coverage/e2e-server node src/server.js",
+    "coverage:report": "node scripts/coverage-report.js coverage/e2e-server coverage/e2e-client --include=src/ --json=coverage/e2e-summary.json"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.4.0",
+    "nodemailer": "^6.10.1",
+    "winston": "^3.17.0",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "nodemon": "^3.1.10",
+    "prisma": "6.19.3",
+    "selenium-webdriver": "^4.27.0"
+  }
+}
