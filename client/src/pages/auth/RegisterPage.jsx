@@ -1,8 +1,15 @@
-import { Copy, Eye, EyeOff, GraduationCap, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Copy, Eye, EyeOff, GraduationCap, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ApiClient from '../../api/ApiClient.js';
+import DiaTextReveal from '../../components/marketing/DiaTextReveal.jsx';
+import RegisterFormDemo from '../../components/marketing/RegisterFormDemo.jsx';
+import SquircleSelect from '../../components/ui/SquircleSelect.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+
+// Brand-green shimmer for the headline, a warmer gold for the one word getting the "highlight".
+const HERO_SWEEP = ['#2f6f58', '#8eb69b', '#d8ecdd', '#f2f8f2'];
+const HIGHLIGHT_SWEEP = ['#c98f2a', '#ffcf73', '#fff1cf'];
 
 const roles = [
   ['ADMIN', 'Admin'],
@@ -14,7 +21,7 @@ const roles = [
 ];
 
 const initialForm = {
-  name: '', institutionalId: '', phone: '', guardianPhone: '', rollNumber: '',
+  name: '', institutionalId: '', phone: '', guardianPhone: '', guardianEmail: '', rollNumber: '',
   classId: '', sectionId: '', email: '', password: '', confirmPassword: '',
 };
 
@@ -106,10 +113,10 @@ export default function RegisterPage() {
     setMessage('');
     setBusy(true);
     try {
-      const { guardianPhone, rollNumber, classId, sectionId, ...accountForm } = form;
+      const { guardianPhone, guardianEmail, rollNumber, classId, sectionId, ...accountForm } = form;
       const result = await register({
         ...accountForm,
-        ...(role === 'STUDENT' ? { guardianPhone, rollNumber, classId, sectionId } : {}),
+        ...(role === 'STUDENT' ? { guardianPhone, guardianEmail, rollNumber, classId, sectionId } : {}),
         role,
         codeReservationId: reservation.reservationId,
         generatedCode: reservation.code,
@@ -131,15 +138,33 @@ export default function RegisterPage() {
 
   return (
     <main className="auth-page register-page">
+      <aside className="auth-story">
+        <div className="auth-brand"><span className="brand-mark"><GraduationCap size={20} /></span><span>SmartEDU</span></div>
+        <div className="story-content">
+          <div className="eyebrow"><span />JOIN YOUR SCHOOL ON SMARTEDU</div>
+          <h1>
+            <DiaTextReveal text="Set up your account," colors={HERO_SWEEP} textColor="#f2f8f2" duration={1.1} delay={0.15} />
+            <br />
+            in a couple of <DiaTextReveal text="minutes" colors={HIGHLIGHT_SWEEP} textColor="#ffe8b8" duration={0.9} delay={1.15} />.
+          </h1>
+          <p>Pick your role, generate a sign-up code, and you&rsquo;re in — staff accounts just need a quick nod from an administrator first.</p>
+          <RegisterFormDemo />
+        </div>
+        <div className="story-footer"><span>TRUSTED BY TEACHERS &amp; STAFF</span><span>SMARTEDU</span></div>
+      </aside>
       <section className="auth-form-side">
         <div className="auth-mobile-title"><span className="brand-mark"><GraduationCap size={20} /></span><strong>SmartEDU</strong></div>
         <div className="auth-form-wrap register-form-wrap">
-          <Link to="/login" className="back-link">Back to sign in</Link>
+          <Link to="/login" className="back-link"><ArrowLeft size={14} />Back to sign in</Link>
           <h2 className="signup-heading">Create account
-            <select className="role-select signup-role-select" aria-label="Sign up as" value={role} onChange={handleRoleChange} required>
-              <option value="">Select role</option>
-              {roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <SquircleSelect
+              className="signup-role-squircle"
+              ariaLabel="Sign up as"
+              value={role}
+              onChange={(nextRole) => handleRoleChange({ target: { value: nextRole } })}
+              placeholder="Select role"
+              options={roles.map(([value, label]) => ({ value, label }))}
+            />
           </h2>
           <form onSubmit={handleSubmit}>
             <label className="field-label" htmlFor="generated-code">Sign-up code</label>
@@ -162,16 +187,25 @@ export default function RegisterPage() {
                 <input className="text-input" id="student-roll" name="rollNumber" placeholder="Roll number in your section" value={form.rollNumber} onChange={updateField} required maxLength={30} />
                 <label className="field-label spaced-label" htmlFor="guardian-phone">Guardian phone number</label>
                 <input className="text-input" id="guardian-phone" name="guardianPhone" type="tel" autoComplete="tel" placeholder="Guardian mobile number" value={form.guardianPhone} onChange={updateField} required minLength={7} maxLength={30} />
+                <label className="field-label spaced-label" htmlFor="guardian-email">Guardian email (optional)</label>
+                <input className="text-input" id="guardian-email" name="guardianEmail" type="email" autoComplete="off" placeholder="Used only to tell them if you are marked absent" value={form.guardianEmail} onChange={updateField} maxLength={254} />
                 <label className="field-label spaced-label" htmlFor="student-class">Class</label>
-                <select className="role-select" id="student-class" value={form.classId} onChange={(event) => setForm((current) => ({ ...current, classId: event.target.value, sectionId: '' }))} required>
-                  <option value="">Select class</option>
-                  {classes.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name} · {schoolClass.academicYear}</option>)}
-                </select>
+                <SquircleSelect
+                  id="student-class"
+                  value={form.classId}
+                  onChange={(value) => setForm((current) => ({ ...current, classId: value, sectionId: '' }))}
+                  placeholder="Select class"
+                  options={classes.map((schoolClass) => ({ value: schoolClass.id, label: `${schoolClass.name} · ${schoolClass.academicYear}` }))}
+                />
                 <label className="field-label spaced-label" htmlFor="student-section">Section</label>
-                <select className="role-select" id="student-section" name="sectionId" value={form.sectionId} onChange={updateField} required disabled={!form.classId}>
-                  <option value="">Select section</option>
-                  {(classes.find((schoolClass) => schoolClass.id === form.classId)?.sections || []).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
-                </select>
+                <SquircleSelect
+                  id="student-section"
+                  value={form.sectionId}
+                  onChange={(value) => setForm((current) => ({ ...current, sectionId: value }))}
+                  placeholder="Select section"
+                  disabled={!form.classId}
+                  options={(classes.find((schoolClass) => schoolClass.id === form.classId)?.sections || []).map((section) => ({ value: section.id, label: section.name }))}
+                />
                 {!classes.length && <div className="approval-note">No classes are available for registration yet. Ask an administrator to set up classes and sections.</div>}
               </>
             )}
@@ -190,7 +224,7 @@ export default function RegisterPage() {
             {form.confirmPassword && form.password !== form.confirmPassword && <div className="field-help field-validation" role="status">Passwords do not match.</div>}
             {error && <div className="form-error" role="alert">{error}</div>}
             {message && <div className="form-success" role="status">{message}</div>}
-            {role && role !== 'STUDENT' && <div className="approval-note">Staff and administrator accounts need approval from an existing administrator before sign-in.</div>}
+            {role && <div className="approval-note">Every new account needs approval from a school administrator before you can sign in.</div>}
             <button className="button button-primary auth-submit register-submit" type="submit" disabled={!validForm || busy}>{busy ? 'Creating account…' : 'Create account'}</button>
           </form>
         </div>

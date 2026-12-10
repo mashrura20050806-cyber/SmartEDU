@@ -32,6 +32,13 @@ class CodeFactory {
     return new RoleCodeGenerator(prefix);
   }
 
+  /** Role a code belongs to, read from its prefix (e.g. "TCH-..." -> TEACHER), or null. */
+  static roleFromCode(code) {
+    if (typeof code !== 'string') return null;
+    const entry = Object.entries(ROLE_PREFIXES).find(([, prefix]) => code.startsWith(`${prefix}-`));
+    return entry ? entry[0] : null;
+  }
+
   static hasRolePrefix(role, code) {
     const prefix = ROLE_PREFIXES[role];
     return Boolean(prefix && typeof code === 'string' && code.startsWith(`${prefix}-`));
