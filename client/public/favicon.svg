@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SmartEDU">
+  <rect width="64" height="64" rx="16" fill="#8eb69b"/>
+  <path d="M32 14 8 26l24 12 24-12z" fill="#051f20"/>
+  <path d="M18 33v10c0 3 6 7 14 7s14-4 14-7V33l-14 7z" fill="#051f20" opacity=".85"/>
+  <rect x="53" y="27" width="3" height="16" rx="1.5" fill="#051f20"/>
+</svg>

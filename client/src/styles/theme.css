@@ -1,0 +1,529 @@
+/* ==========================================================================
+   SmartEDU theme layer: readability fixes, polish, animations and dark mode.
+   Loaded after index.css, so it only overrides - nothing here changes icons.
+   ========================================================================== */
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --surface: #ffffff;
+  --surface-2: #fcfdfc;
+  --shadow-sm: 0 1px 2px rgba(11, 43, 38, .05), 0 1px 1px rgba(11, 43, 38, .03);
+  --shadow-md: 0 8px 24px rgba(11, 43, 38, .08);
+  color-scheme: light;
+}
+
+/* The light/dark crossfade (useTheme.js wraps the actual flip in document.startViewTransition).
+   Without this, the browser's own default view-transition animation and timing apply instead —
+   still a crossfade, just not tuned to match the rest of the app's motion. */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: .45s;
+  animation-timing-function: cubic-bezier(.22, .8, .24, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+:root[data-theme='dark'] {
+  --green-950: #e8f2ea;            /* headings use this as text colour */
+  --paper: #0b1411;
+  --ink: #e4efe6;
+  --muted: #94a99c;
+  --line: #243a30;
+  --surface: #121d18;
+  --surface-2: #17241e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+
+/* ---------- typography: one clean system stack, no tiny rough text ---------- */
+:root { font-family: var(--font); }
+#root *:not(code):not(.code-input):not(.generated-admin-code code) { font-family: var(--font); }
+body { background: var(--paper); transition: background-color .3s var(--ease); }
+
+.field-help, .copy-message, .approval-note { font-size: 12px; }
+.text-button { font-size: 12px; }
+.nav-item { font-size: 13px; }
+.user-table, .permission-table { font-size: 12px; }
+.user-table thead th, .permission-table thead th { font-size: 10.5px; }
+.user-form-field, .user-edit-field { font-size: 11.5px; }
+.file-resource-main p { font-size: 12.5px; line-height: 1.55; }
+.file-resource-meta { font-size: 11px; }
+.section-card-heading p, .section-teacher-list, .roster-editor { font-size: 11.5px; }
+.profile-details strong { font-size: 12px; }
+.profile-details small { font-size: 10.5px; }
+.logout-button { font-size: 12px; }
+.date-chip { font-size: 11.5px; }
+.form-divider { font-size: 12px; }
+.section-heading h2 { font-size: 19px; }
+
+/* ---------- dashboard cards: the notices / tasks text no longer overlaps ---------- */
+.quick-card {
+  height: 100%;
+  min-height: 178px;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+  background: var(--surface);
+  border-color: var(--line);
+}
+.quick-card-copy { min-width: 0; width: 100%; }
+.quick-card h3 { font-size: 15px; letter-spacing: -.01em; color: var(--ink); }
+.quick-card p { max-width: none; margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.quick-card p.quick-loading { opacity: .6; }
+.quick-list { display: grid; gap: 7px; margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px dashed var(--line); }
+.quick-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; line-height: 1.45; }
+/* Generic red/yellow/green urgency dot, reused from the login demo's "what needs attention" slide —
+   dashboard.service.js attaches item.priority for a student's task list (unsubmitted + due soon = red). */
+/* Reuses --trend-down/--trend-up (tokens.css), which already carry correct light/dark values, so
+   this never needs its own dark-mode override; only "yellow" has no existing token. */
+.priority-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; }
+.priority-dot-red { background: var(--trend-down); }
+.priority-dot-yellow { background: #cf9a2e; }
+:root[data-theme='dark'] .priority-dot-yellow { background: #e0a15e; }
+.priority-dot-green { background: var(--trend-up); }
+.quick-list-text {
+  flex: 1 1 auto; min-width: 0; color: var(--ink); font-size: 12.5px; font-weight: 500;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.quick-list-meta { flex: 0 0 auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+/* If any older markup still puts <small> straight inside a card, keep it on its own line. */
+.quick-card-copy small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+
+/* ---------- login: detected role + theme toggle ---------- */
+.role-detect { margin: -9px 0 16px; padding: 8px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--muted); background: rgba(142, 182, 155, .1); transition: background-color .25s, color .25s; }
+.role-detect-ok { color: #245d3d; background: #edf8ef; animation: pop-in .28s var(--ease); }
+.muted-hidden { color: var(--muted); font-style: italic; opacity: .8; }
+
+.theme-toggle { display: inline-flex; align-items: center; gap: 10px; border: 1px solid transparent; cursor: pointer; transition: background-color .2s, color .2s, transform .2s var(--ease), border-color .2s; }
+.theme-toggle:hover { transform: translateY(-1px); }
+.theme-toggle:active { transform: scale(.96); }
+.theme-toggle-icon { display: grid; place-items: center; transition: transform .45s var(--ease); }
+.theme-toggle-icon.is-dark { transform: rotate(180deg); }
+.theme-toggle-floating { position: fixed; top: 18px; right: 20px; z-index: 30; width: 40px; height: 40px; justify-content: center; border-radius: 12px; border-color: var(--line); color: #315547; background: var(--surface); box-shadow: var(--shadow-sm); }
+.theme-toggle-row { width: 100%; border: 0; border-radius: 8px; padding: 9px 8px; color: #a7b9ac; background: transparent; font-size: 12px; text-align: left; }
+.theme-toggle-row:hover { color: #e6f2e7; background: rgba(218, 241, 222, .07); }
+
+/* ---------- smoother interactions ---------- */
+.button, .nav-item, .quick-card-link, .text-button, .input-wrap, .text-input, .role-select,
+.file-resource-card, .section-card, .user-table tbody tr {
+  transition: background-color .22s var(--ease), border-color .22s var(--ease), color .22s var(--ease),
+    box-shadow .22s var(--ease), transform .22s var(--ease), opacity .22s;
+}
+.button:active:not(:disabled) { transform: scale(.975); }
+.nav-item:hover:not(.nav-active) { color: #eaf5e9; background: rgba(218, 241, 222, .07); transform: translateX(3px); }
+.nav-item svg { transition: transform .22s var(--ease); }
+.nav-item:hover svg { transform: scale(1.12); }
+.quick-card-link:hover:not(.quick-card-tilt) { border-color: #9cc3a6; transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.quick-card-link:active:not(.quick-card-tilt) { transform: translateY(-1px) scale(.995); }
+.quick-icon { transition: transform .3s var(--ease); }
+.quick-card-link:hover .quick-icon { transform: rotate(-6deg) scale(1.08); }
+
+/* Pointer-following 3D tilt (DashboardPage.jsx sets --tilt-x/--tilt-y/--tilt-lift on mousemove/
+   enter/leave). A dedicated class, not :hover, because the rotation needs to track the cursor's
+   position continuously rather than just toggle on/off. */
+.quick-card-tilt {
+  --tilt-x: 0deg; --tilt-y: 0deg; --tilt-lift: 0px;
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(var(--tilt-lift));
+  transition: transform .22s var(--ease), border-color .22s var(--ease), box-shadow .22s var(--ease);
+}
+.quick-card-tilt:hover { border-color: #9cc3a6; box-shadow: var(--shadow-md); }
+@media (prefers-reduced-motion: reduce) { .quick-card-tilt { transition: none; } }
+.file-resource-card:hover, .section-card:hover { border-color: #b9d1bd; box-shadow: var(--shadow-sm); }
+.user-table tbody tr:hover td { background: rgba(142, 182, 155, .07); }
+.input-wrap:focus-within, .text-input:focus, .role-select:focus { box-shadow: 0 0 0 4px rgba(142, 182, 155, .22); }
+
+/* ---------- entrance animations ---------- */
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes float-soft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+.page-content > * { animation: rise-in .5s var(--ease) backwards; }
+.page-content > *:nth-child(2) { animation-delay: .05s; }
+.page-content > *:nth-child(3) { animation-delay: .1s; }
+.page-content > *:nth-child(4) { animation-delay: .15s; }
+.page-content > *:nth-child(n+5) { animation-delay: .2s; }
+
+/* Every card staggers by its own position (--i is set in DashboardPage.jsx), however many cards a role has.
+   The delay is capped so the last card never starts more than ~0.6s after the first. `backwards` (not
+   `both`) holds a card hidden until its turn but lets go afterwards, so the hover tilt can use `transform`. */
+.quick-grid > * { animation: rise-in .55s var(--ease) backwards; animation-delay: calc(min(var(--i, 0), 8) * 70ms + 60ms); }
+
+.file-card-list > *, .permission-role-list > *, .section-card, .user-create-form, .user-table-wrap { animation: rise-in .45s var(--ease) backwards; }
+.file-card-list > *:nth-child(2), .permission-role-list > *:nth-child(2) { animation-delay: .05s; }
+.file-card-list > *:nth-child(3), .permission-role-list > *:nth-child(3) { animation-delay: .1s; }
+.file-card-list > *:nth-child(n+4), .permission-role-list > *:nth-child(n+4) { animation-delay: .15s; }
+
+.sidebar .side-nav > * { animation: slide-left .45s var(--ease) backwards; }
+.sidebar .side-nav > *:nth-child(2) { animation-delay: .04s; }
+.sidebar .side-nav > *:nth-child(3) { animation-delay: .08s; }
+.sidebar .side-nav > *:nth-child(4) { animation-delay: .12s; }
+.sidebar .side-nav > *:nth-child(5) { animation-delay: .16s; }
+.sidebar .side-nav > *:nth-child(n+6) { animation-delay: .2s; }
+
+.auth-form-wrap { animation: rise-in .6s var(--ease) backwards; }
+.auth-story { animation: fade-in .8s var(--ease) backwards; }
+.art-circle { animation: float-soft 6s ease-in-out infinite; }
+.form-success, .form-error, .startup-card { animation: pop-in .3s var(--ease) backwards; }
+.generated-admin-code { animation: pop-in .3s var(--ease) backwards; }
+.startup-card .brand-mark { animation: float-soft 2.4s ease-in-out infinite; }
+
+/* loading placeholders get a soft shimmer instead of a bare line of text */
+.dashboard-page > p[role='status'], .section-class-picker + p[role='status'] {
+  display: inline-block; position: relative; overflow: hidden; padding: 8px 14px; border-radius: 8px; color: var(--muted); background: rgba(142, 182, 155, .12);
+}
+.dashboard-page > p[role='status']::after, .section-class-picker + p[role='status']::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); animation: shimmer 1.4s infinite;
+}
+
+/* the recovery-page toast (inline styled) */
+div[role='status'][style*='position: fixed'] { animation: toast-in .4s var(--ease) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+/* ==========================================================================
+   Dark mode
+   ========================================================================== */
+:root[data-theme='dark'] body, :root[data-theme='dark'] .app-shell, :root[data-theme='dark'] .auth-page { background: var(--paper); color: var(--ink); }
+
+/* sidebar sits on the dark brand colour in both themes, so give it a darker base in dark mode */
+:root[data-theme='dark'] .sidebar { background: #08110e; border-right: 1px solid var(--line); }
+:root[data-theme='dark'] .brand-mark, :root[data-theme='dark'] .avatar, :root[data-theme='dark'] .topbar-avatar { color: #051f20; }
+:root[data-theme='dark'] .nav-active { background: #163528; }
+
+/* surfaces */
+:root[data-theme='dark'] .quick-card,
+:root[data-theme='dark'] .date-chip,
+:root[data-theme='dark'] .startup-card,
+:root[data-theme='dark'] .permission-role-card,
+:root[data-theme='dark'] .user-create-form,
+:root[data-theme='dark'] .user-table-wrap,
+:root[data-theme='dark'] .section-create-form,
+:root[data-theme='dark'] .section-card,
+:root[data-theme='dark'] .file-resource-card,
+:root[data-theme='dark'] .button-secondary,
+:root[data-theme='dark'] .signup-role-select,
+:root[data-theme='dark'] .mobile-menu-button,
+:root[data-theme='dark'] .section-class-picker select,
+:root[data-theme='dark'] .file-edit-fields input,
+:root[data-theme='dark'] .file-description textarea,
+:root[data-theme='dark'] .file-upload-input input,
+:root[data-theme='dark'] .theme-toggle-floating {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .topbar { background: rgba(18, 29, 24, .75); border-color: var(--line); }
+:root[data-theme='dark'] .setup-card { background: #14221b; border-color: var(--line); }
+:root[data-theme='dark'] .setup-icon { background: #1d3226; color: #8eb69b; }
+:root[data-theme='dark'] .generated-admin-code { background: #14231b; border-color: #2a4636; color: #bcd5c3; }
+:root[data-theme='dark'] .generated-admin-code code { background: #0b1411; color: #e8f2ea; }
+:root[data-theme='dark'] .generated-admin-code span { color: var(--muted); }
+
+/* form fields */
+:root[data-theme='dark'] .input-wrap,
+:root[data-theme='dark'] .text-input,
+:root[data-theme='dark'] .role-select,
+:root[data-theme='dark'] .squircle-select-trigger,
+:root[data-theme='dark'] .user-form-field input,
+:root[data-theme='dark'] .user-form-field select,
+:root[data-theme='dark'] .user-edit-field input,
+:root[data-theme='dark'] .user-edit-field select,
+:root[data-theme='dark'] .section-card-heading input,
+:root[data-theme='dark'] .section-roster-table .user-table input {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .input-wrap svg { color: #7f9a8a; }
+:root[data-theme='dark'] .input-wrap input, :root[data-theme='dark'] .register-password-wrap input { color: var(--ink); }
+:root[data-theme='dark'] .input-wrap input::placeholder, :root[data-theme='dark'] .text-input::placeholder { color: #5f7569; }
+:root[data-theme='dark'] .input-wrap:focus-within, :root[data-theme='dark'] .text-input:focus, :root[data-theme='dark'] .role-select:focus,
+:root[data-theme='dark'] .squircle-select-trigger:focus-visible, :root[data-theme='dark'] .squircle-select-trigger[aria-expanded='true'] { border-color: #5f9373; box-shadow: 0 0 0 4px rgba(142, 182, 155, .18); }
+:root[data-theme='dark'] .squircle-select-panel { background: var(--surface-2); border-color: var(--line); }
+:root[data-theme='dark'] .squircle-select-option { color: var(--ink); }
+:root[data-theme='dark'] .squircle-select-option:hover, :root[data-theme='dark'] .squircle-select-option-active { background: rgba(142, 182, 155, .16); }
+:root[data-theme='dark'] input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #17241e inset; -webkit-text-fill-color: #e4efe6; }
+:root[data-theme='dark'] option { background: #121d18; color: #e4efe6; }
+:root[data-theme='dark'] .password-toggle { color: #8fa89a; }
+
+/* text */
+:root[data-theme='dark'] .field-label,
+:root[data-theme='dark'] .quick-card h3,
+:root[data-theme='dark'] .user-table td,
+:root[data-theme='dark'] .permission-table tbody th,
+:root[data-theme='dark'] .user-form-field,
+:root[data-theme='dark'] .user-edit-field,
+:root[data-theme='dark'] .section-class-picker,
+:root[data-theme='dark'] .roster-student-list label,
+:root[data-theme='dark'] .breadcrumb { color: #cfe0d3; }
+:root[data-theme='dark'] .auth-form-wrap h2,
+:root[data-theme='dark'] .welcome-row h1,
+:root[data-theme='dark'] .section-heading h2,
+:root[data-theme='dark'] .startup-card h1,
+:root[data-theme='dark'] .auth-mobile-title { color: #e8f2ea; }
+:root[data-theme='dark'] .permission-role-card h2,
+:root[data-theme='dark'] .user-create-form h2,
+:root[data-theme='dark'] .section-card-heading h2,
+:root[data-theme='dark'] .file-resource-main h2,
+:root[data-theme='dark'] .section-teacher-list strong,
+:root[data-theme='dark'] .code-input,
+:root[data-theme='dark'] .signup-role-select,
+:root[data-theme='dark'] .button-secondary,
+:root[data-theme='dark'] .section-view-tabs button.active { color: #d6e8da; }
+:root[data-theme='dark'] .form-intro,
+:root[data-theme='dark'] .field-help,
+:root[data-theme='dark'] .welcome-subtitle,
+:root[data-theme='dark'] .startup-card p,
+:root[data-theme='dark'] .section-note,
+:root[data-theme='dark'] .quick-overline,
+:root[data-theme='dark'] .file-resource-main p,
+:root[data-theme='dark'] .file-resource-meta,
+:root[data-theme='dark'] .section-card-heading p,
+:root[data-theme='dark'] .section-teacher-list,
+:root[data-theme='dark'] .roster-editor,
+:root[data-theme='dark'] .roster-student-list small,
+:root[data-theme='dark'] .roster-student-list p,
+:root[data-theme='dark'] .empty-section-list,
+:root[data-theme='dark'] .secure-note,
+:root[data-theme='dark'] .auth-legal,
+:root[data-theme='dark'] .form-divider,
+:root[data-theme='dark'] .topbar-eyebrow,
+:root[data-theme='dark'] .topbar-right,
+:root[data-theme='dark'] .dashboard-footer,
+:root[data-theme='dark'] .permission-table thead th,
+:root[data-theme='dark'] .user-table thead th,
+:root[data-theme='dark'] .generated-admin-code span { color: var(--muted); }
+:root[data-theme='dark'] .page-kicker, :root[data-theme='dark'] .form-kicker { color: #8eb69b; }
+:root[data-theme='dark'] .text-button, :root[data-theme='dark'] .back-link { color: #8fc7a4; }
+:root[data-theme='dark'] .back-link:hover { color: #d8ecdd; }
+:root[data-theme='dark'] .date-chip { color: #b9cdbf; }
+:root[data-theme='dark'] .date-chip svg { color: #8eb69b; }
+:root[data-theme='dark'] .section-view-tabs button { color: var(--muted); }
+:root[data-theme='dark'] .section-view-tabs button.active { border-bottom-color: #8eb69b; }
+:root[data-theme='dark'] .quick-list-text { color: #dcebdf; }
+
+/* borders & table lines */
+:root[data-theme='dark'] .user-table th, :root[data-theme='dark'] .user-table td,
+:root[data-theme='dark'] .permission-table th, :root[data-theme='dark'] .permission-table td,
+:root[data-theme='dark'] .roster-editor, :root[data-theme='dark'] .section-view-tabs { border-color: var(--line); }
+:root[data-theme='dark'] .permission-role-card h2 { border-color: var(--line); }
+:root[data-theme='dark'] .user-table tbody tr:hover td { background: rgba(142, 182, 155, .08); }
+
+/* buttons */
+:root[data-theme='dark'] .button-primary { background: #2f7a5c; color: #f3faf4; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+:root[data-theme='dark'] .button-primary:hover:not(:disabled) { background: #378a68; }
+:root[data-theme='dark'] .button-secondary:hover:not(:disabled) { background: #1a2a22; }
+
+/* tinted chips */
+:root[data-theme='dark'] .icon-mint { color: #8fd1ab; background: #17332a; }
+:root[data-theme='dark'] .icon-sage { color: #9cc7ac; background: #1a2d24; }
+:root[data-theme='dark'] .icon-olive { color: #b0d09b; background: #213022; }
+:root[data-theme='dark'] .file-kind-badge { color: #8fd1ab; background: #17332a; }
+:root[data-theme='dark'] .file-kind-task { color: #e6b878; background: #3a2c17; }
+:root[data-theme='dark'] .coming-pill { color: #9bb0a1; background: #17241e; border-color: var(--line); }
+:root[data-theme='dark'] .performance-bar { background: #1c2c24; }
+:root[data-theme='dark'] .status-dot { box-shadow: 0 0 0 3px #17332a; }
+
+/* feedback */
+:root[data-theme='dark'] .form-error { color: #ffb8ae; background: #3a1c1b; }
+:root[data-theme='dark'] .form-success, :root[data-theme='dark'] .role-detect-ok { color: #a6e0bd; background: #15301f; }
+:root[data-theme='dark'] .role-detect { background: rgba(142, 182, 155, .08); }
+:root[data-theme='dark'] .approval-note { color: #b9cdbf; background: #14231b; }
+:root[data-theme='dark'] .field-validation { color: #f0a59e; }
+:root[data-theme='dark'] .copy-message { color: #8fd1ab; }
+:root[data-theme='dark'] .dashboard-page > p[role='status'] { background: rgba(142, 182, 155, .08); }
+
+/* recovery-page success box (inline styled) */
+:root[data-theme='dark'] div[role='status'][style*='#edf8ef'] { background: #15301f !important; border-color: #2c5a40 !important; color: #a6e0bd !important; }
+:root[data-theme='dark'] div[role='status'][style*='#edf8ef'] a { color: #c4f0d5; }
+
+/* the gradient story panel and banners already use dark greens; just deepen them a touch */
+:root[data-theme='dark'] .auth-story { background: radial-gradient(ellipse at 80% 92%, rgba(35, 83, 71, .55), transparent 48%), linear-gradient(145deg, #030d0d 5%, #07140f 55%, #0e2620); }
+:root[data-theme='dark'] .welcome-banner { background: linear-gradient(110deg, #07140f, #0f2a22 68%, #1a3f33); }
+
+/* scrollbars: one slim, themed style for every scroller in the app (the page, sidebar, lists, tables, chat, modals) */
+* { scrollbar-width: thin; scrollbar-color: #bccdc2 transparent; }
+:root[data-theme='dark'] * { scrollbar-color: #2b4237 transparent; }
+@supports not (scrollbar-color: auto) {
+  *::-webkit-scrollbar { width: 9px; height: 9px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: #bccdc2; background-clip: content-box; }
+  :root[data-theme='dark'] *::-webkit-scrollbar-thumb { background: #2b4237; background-clip: content-box; }
+}
+
+/* ---------- toast stack (due-task reminders, approval/grading feedback) ---------- */
+.toast-stack {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 340px;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line, #e1e9e2);
+  box-shadow: var(--shadow-md);
+  /* Enter/exit now animated by framer-motion (see ui/Toast.jsx) so a dismissed toast slides
+     away instead of just vanishing. */
+}
+.toast-icon { flex-shrink: 0; margin-top: 2px; }
+.toast-copy { min-width: 0; }
+.toast-copy strong { display: block; font-size: 13px; color: var(--ink, #163832); }
+.toast-copy p { margin: 2px 0 0; font-size: 12px; color: var(--muted, #62766a); }
+.toast-dismiss { margin-left: auto; background: none; border: none; color: var(--muted, #62766a); cursor: pointer; padding: 2px; }
+.toast-success .toast-icon { color: #2f9e62; }
+.toast-warning .toast-icon { color: #c5820a; }
+.toast-error .toast-icon { color: #d0463a; }
+.toast-info .toast-icon { color: #235347; }
+
+/* ---------- header bar: page title + notification bell ---------- */
+.content-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.notification-bell { position: relative; background: none; border: 1px solid var(--line, #e1e9e2); border-radius: 999px; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink, #163832); transition: background-color .18s var(--ease); }
+.notification-bell:hover { background: var(--surface-2); }
+.notification-bell-ring svg { animation: bell-ring 1s var(--ease, ease) 1; transform-origin: 50% 12%; }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-7deg); } 75% { transform: rotate(3deg); } }
+.live-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: #b7c2bb; vertical-align: 1px; }
+.live-dot-on { background: #2f9e62; box-shadow: 0 0 0 3px rgba(47, 158, 98, .18); }
+.notification-badge { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #d0463a; color: #fff; font-size: 9.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.notification-panel { position: absolute; top: 48px; right: 0; width: 320px; max-height: 420px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line, #e1e9e2); border-radius: 16px; box-shadow: var(--shadow-md); z-index: 95; padding: 6px; }
+.notification-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
+.notification-panel-header h4 { margin: 0; font-size: 13px; }
+.notification-panel-actions { display: flex; align-items: center; gap: 4px; }
+.notification-item { display: block; width: 100%; text-align: left; padding: 10px; border-radius: 10px; background: none; border: none; cursor: pointer; transition: background-color .15s var(--ease); }
+.notification-item:hover { background: var(--surface-2); }
+.notification-item.unread { background: rgba(35, 83, 71, .06); }
+.notification-item.urgent { box-shadow: inset 3px 0 #d0463a; }
+.notification-chip { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #d0463a; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
+.notification-item strong { display: block; font-size: 12.5px; color: var(--ink, #163832); }
+.notification-item p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted, #62766a); }
+.notification-item time { font-size: 10px; color: var(--muted, #62766a); }
+/* Priority dot: colour follows how close the task's or exam's deadline is right now (see utils/urgency.js). */
+.urgency-dot { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; vertical-align: 0; background: var(--dot, #8a9a90); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot, #8a9a90) 22%, transparent); }
+.urgency-critical { --dot: #d0463a; animation: urgency-pulse 1.4s ease-in-out infinite; }
+.urgency-high { --dot: #e8782a; }
+.urgency-medium { --dot: #d9a521; }
+.urgency-low { --dot: #3f9a63; }
+.urgency-past { --dot: #9aa6a0; }
+@keyframes urgency-pulse { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot) 22%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--dot) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .urgency-critical { animation: none; } }
+.notification-empty { padding: 20px 10px; text-align: center; font-size: 12px; color: var(--muted, #62766a); }
+
+/* ---------- notice date groups ---------- */
+.notice-date-group + .notice-date-group { margin-top: 22px; }
+.notice-date-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted, #62766a); text-transform: uppercase; }
+.notice-date-heading::after { content: ''; flex: 1; height: 1px; background: var(--line, #e1e9e2); }
+
+/* ---------- task submission / grading / approval center ---------- */
+.submission-panel { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--line, #e1e9e2); }
+.submission-status { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 11px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.submission-status-SUBMITTED { background: #e4f3ea; color: #1f7a46; }
+.submission-status-LATE { background: #fbe9d4; color: #9a5a0c; }
+.submission-status-GRADED { background: #e2ecf7; color: #2a5ea8; }
+.submission-status-RETURNED { background: #f4e3e1; color: #a8402e; }
+.submission-status-none { background: #f1f1f1; color: #777; }
+.submission-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid var(--line, #e1e9e2); background: var(--surface); }
+.submission-row + .submission-row { margin-top: 10px; }
+.approval-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.approval-tab { border: 1px solid var(--line, #e1e9e2); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--muted, #62766a); }
+.approval-tab.active { background: var(--green-700); color: #fff; border-color: var(--green-700); }
+.audit-entry { padding: 10px 0; border-bottom: 1px solid var(--line, #e1e9e2); }
+.audit-entry:last-child { border-bottom: none; }
+.audit-entry p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted, #62766a); }
+.audit-entry-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.audit-entry-head time { font-size: 11.5px; color: var(--muted, #62766a); font-variant-numeric: tabular-nums; }
+.audit-panel { display: grid; gap: 12px; }
+.audit-filters { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 14px; border: 1px solid var(--line, #e1e9e2); border-radius: 16px; background: var(--surface); }
+.audit-field { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted, #62766a); }
+.audit-field input, .audit-field select { border: 1px solid var(--line, #e1e9e2); background: var(--surface); color: inherit; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; min-width: 0; }
+.audit-search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line, #e1e9e2); border-radius: 10px; padding-left: 10px; background: var(--surface); }
+.audit-search input { border: 0; background: transparent; flex: 1; outline: none; }
+.audit-actions { display: flex; align-items: center; gap: 8px; }
+.audit-filters .audit-field input, .audit-filters .audit-field select { width: 100%; }
+.audit-more { display: flex; justify-content: center; padding: 14px 0 4px; }
+
+/* ---- Quick login (demo accounts) ---- */
+.ql-wrap { width: min(100%, 760px); }
+.ql-wrap h2 { margin: 13px 0 8px; color: var(--green-950); font: 700 34px/1.25 'Segoe UI', sans-serif; letter-spacing: -.045em; }
+.ql-note { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
+.ql-grid { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.ql-card { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 15px; text-align: left; border: 1px solid #dfe8e1; border-radius: 14px; background: #fcfdfc; color: var(--ink); cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; }
+.ql-card:hover:not(:disabled) { transform: translateY(-2px); border-color: #689778; box-shadow: 0 8px 20px rgba(35, 83, 71, .12); }
+.ql-card:disabled { opacity: .6; cursor: not-allowed; }
+.ql-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; color: #689778; }
+.ql-badge { padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #245d3d; background: #edf8ef; }
+.ql-card strong { font-size: 15px; }
+.ql-card small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ql-card-foot { margin-top: auto; display: inline-flex; align-items: center; gap: 5px; padding-top: 6px; color: var(--green-800); font-size: 12px; font-weight: 700; }
+.ql-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; width: 100%; color: var(--green-800); font-size: 12px; font-weight: 700; }
+.ql-link:hover { text-decoration: underline; }
+:root[data-theme='dark'] .ql-wrap h2 { color: var(--ink); }
+:root[data-theme='dark'] .ql-card { background: #0d1a15; border-color: var(--line); color: var(--ink); }
+:root[data-theme='dark'] .ql-badge { color: #b5d1bc; background: rgba(142, 182, 155, .14); }
+:root[data-theme='dark'] .ql-link, :root[data-theme='dark'] .ql-card-foot { color: #a6c9ae; }
+
+/* Notice reached from a notification: scroll target + brief highlight. */
+.notice-card { scroll-margin-top: 96px; }
+.notice-highlight { animation: notice-flash 3.5s ease-out; }
+@keyframes notice-flash {
+  0%, 35% { box-shadow: 0 0 0 3px var(--trend-up, #2f7d57); background: color-mix(in srgb, var(--trend-up, #2f7d57) 12%, var(--surface, #fff)); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.notice-new-badge { background: var(--trend-up, #2f7d57); color: #fff; }
+.notice-readers { flex-basis: 100%; padding: 8px 0 0; font-size: 0.9rem; }
+.notice-readers p { margin: 4px 0 0; }
+
+/* Report cards: readable on screen, one per page when printed. */
+.report-card { background: var(--surface, #fff); border: 1px solid var(--border, #d9ded9); border-radius: 12px; padding: 24px; margin: 16px 0; }
+.report-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.report-card-head h2 { margin: 0; }
+.report-result { font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid currentColor; }
+.report-result.is-pass { color: #1f7a4d; }
+.report-result.is-fail { color: #b3261e; }
+.report-card-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0 0 16px; }
+.report-card-meta dt { font-size: 0.75rem; text-transform: uppercase; opacity: 0.7; }
+.report-card-meta dd { margin: 0; font-weight: 600; }
+.report-note { margin: 12px 0 0; font-size: 0.9rem; }
+.report-card-sign { display: flex; justify-content: space-between; gap: 24px; margin-top: 48px; }
+.report-card-sign span { flex: 1; border-top: 1px solid currentColor; padding-top: 4px; text-align: center; font-size: 0.8rem; }
+@media print {
+  .sidebar, .mobile-menu-button, .sidebar-scrim, .no-print, .app-shell > header { display: none !important; }
+  .app-shell, .page-content, .dashboard-page { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .report-card { break-after: page; border: 0; margin: 0; padding: 0; }
+  .report-card:last-of-type { break-after: auto; }
+}
+
+/* Timetable */
+.timetable-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 0; }
+.timetable-grid th small { display: block; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.timetable-grid th.is-today { color: var(--accent); }
+.timetable-grid td { vertical-align: top; min-width: 120px; }
+.timetable-break td { text-align: center; color: var(--muted); background: var(--surface-2); font-size: 12px; }
+.timetable-cell { display: grid; gap: 2px; }
+.timetable-cell span, .timetable-cell small { color: var(--muted); font-size: 12px; }
+.timetable-cell.has-change, .timetable-cell.kind-covering { border-left: 3px solid var(--accent); padding-left: 8px; }
+.timetable-cell.kind-cancelled { opacity: .65; text-decoration: line-through; }
+.timetable-cell.kind-covered { opacity: .8; }
+.timetable-flag { font-weight: 700; color: var(--accent) !important; text-decoration: none; }
+.timetable-cell-edit { display: grid; gap: 4px; min-width: 150px; }
+.timetable-cell-edit select, .timetable-cell-edit input { width: 100%; font-size: 12px; }
+.substitution-arrange { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.plain-list { display: grid; gap: 10px; margin: 8px 0 20px; padding: 0; list-style: none; }
+.plain-list li { padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.week-nav { display: inline-flex; gap: 6px; }
