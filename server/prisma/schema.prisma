@@ -1,0 +1,701 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PRINCIPAL
+  TEACHER
+  CLASS_TEACHER
+  ASSISTANT
+  STUDENT
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+}
+
+enum NoticeScope {
+  SCHOOL
+  CLASS
+  SECTION
+  STUDENT
+}
+
+enum FileKind {
+  MATERIAL
+  TASK
+}
+
+enum RecoveryPurpose {
+  PASSWORD_RESET
+  CODE_RESET
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  LATE
+  GRADED
+  RETURNED
+}
+
+/// What kind of assessment an exam is. MT1 / HY / MT2 term marks are separate and shown as "Term exams".
+enum ExamCategory {
+  QUIZ
+  CLASS_TEST
+  EXAM
+  PROJECT
+}
+
+enum NotificationPriority {
+  NORMAL
+  HIGH
+}
+
+enum NotificationType {
+  NOTICE
+  TASK_NEW
+  MATERIAL_NEW
+  TASK_DUE_SOON
+  EXAM_NEW
+  EXAM_DUE_SOON
+  TASK_SUBMITTED
+  TASK_GRADED
+  SUBMISSION_COMMENT
+  REGISTRATION_PENDING
+  ACCOUNT_STATUS
+  ATTENDANCE
+  TIMETABLE
+  LEAVE
+  GENERAL
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum AuditAction {
+  NOTICE_CREATED
+  NOTICE_DELETED
+  NOTICE_UPDATED
+  FILE_UPLOADED
+  FILE_UPDATED
+  FILE_DELETED
+  USER_REGISTERED
+  USER_APPROVED
+  USER_STATUS_CHANGED
+  USER_ROLE_CHANGED
+  USER_CREATED
+  USER_UPDATED
+  SUBMISSION_CREATED
+  SUBMISSION_GRADED
+  PERMISSION_UPDATED
+  ATTENDANCE_MARKED
+  STAFF_ATTENDANCE_MARKED
+  CLASS_INFO_UPDATED
+  YEAR_PREPARED
+  YEAR_ROLLOVER
+  EXAM_CREATED
+  MARK_RECORDED
+  MARK_UPDATED
+  EXAM_UPDATED
+  EXAM_DELETED
+  MARKS_CHANGED
+  TERM_MARKS_SAVED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  CLASS_CHANGED
+  SUBJECT_CHANGED
+  ASSIGNMENT_CHANGED
+  TIMETABLE_CHANGED
+  SUBSTITUTION_CHANGED
+  LEAVE_DECIDED
+  USERS_IMPORTED
+}
+
+enum PromotionAction {
+  PROMOTED
+  REPEATED
+  GRADUATED
+  HELD
+}
+
+model User {
+  tokenVersion Int @default(0) // bumped on every password change/reset so older sessions stop working
+  id                  String              @id @default(uuid()) @db.Uuid
+  institutionalId     String              @unique @map("institutional_id") @db.VarChar(50)
+  name                String              @db.VarChar(100)
+  email               String              @unique @db.VarChar(254)
+  passwordHash        String              @map("password_hash") @db.VarChar(255)
+  loginCodeHash       String?             @unique @map("login_code_hash") @db.VarChar(255)
+  loginCodeDigest     String?             @unique @map("login_code_digest") @db.Char(64)
+  role                Role                @default(STUDENT)
+  status              UserStatus          @default(PENDING)
+  phone               String?             @db.VarChar(30)
+  guardianPhone       String?             @map("guardian_phone") @db.VarChar(30)
+  guardianEmail       String?             @map("guardian_email") @db.VarChar(254)
+  rollNumber          String?             @map("roll_number") @db.VarChar(30)
+  photoUrl            String?             @map("photo_url") @db.VarChar(500)
+  sectionId           String?             @map("section_id") @db.Uuid
+  section             Section?            @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  classTeacherSections Section[]           @relation("SectionClassTeacher")
+  teachingAssignments TeacherAssignment[]
+  termMarks           TermMark[]
+  authoredNotices     Notice[]            @relation("NoticeAuthor")
+  targetedNotices     Notice[]            @relation("NoticeStudent")
+  createdExams        Exam[]              @relation("ExamCreator")
+  marks               Mark[]              @relation("StudentMarks")
+  uploadedFiles       LearningFile[]      @relation("FileUploader")
+  taskTemplates       TaskTemplate[]      @relation("TemplateCreator")
+  submissionComments  SubmissionComment[] @relation("SubmissionCommentAuthor")
+  recoveryTokens      AccountRecoveryToken[]
+  taskSubmissions     TaskSubmission[]    @relation("SubmissionStudent")
+  gradedSubmissions   TaskSubmission[]    @relation("SubmissionGrader")
+  notifications       Notification[]      @relation("UserNotifications")
+  auditLogs           AuditLog[]           @relation("UserAuditLogs")
+  attendanceRecords   AttendanceRecord[]  @relation("AttendanceStudent")
+  noticeReads         NoticeRead[]
+  timetableEntries    TimetableEntry[]    @relation("TimetableTeacher")
+  substitutions       TimetableSubstitution[] @relation("SubstituteTeacher")
+  leaveRequests       StaffLeave[]        @relation("LeaveApplicant")
+  leaveDecisions      StaffLeave[]        @relation("LeaveDecider")
+  promotions          PromotionRecord[]
+  attendanceMarked    AttendanceRecord[]  @relation("AttendanceMarker")
+  staffAttendance     StaffAttendance[]   @relation("StaffAttendanceUser")
+  staffAttendanceMarked StaffAttendance[] @relation("StaffAttendanceMarker")
+  sectionInfoUpdates  SectionInfo[]       @relation("SectionInfoUpdater")
+  failedLogins        Int                 @default(0) @map("failed_logins")
+  lockedUntil         DateTime?           @map("locked_until")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  @@index([role, status])
+  @@index([sectionId])
+  @@unique([sectionId, rollNumber])
+  @@map("users")
+}
+
+model AccountRecoveryToken {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  purpose     RecoveryPurpose
+  tokenDigest String          @unique @map("token_digest") @db.Char(64)
+  expiresAt   DateTime        @map("expires_at")
+  usedAt      DateTime?       @map("used_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("account_recovery_tokens")
+}
+
+model CodeReservation {
+  id         String   @id @default(uuid()) @db.Uuid
+  role       Role
+  codeHash   String   @map("code_hash") @db.VarChar(255)
+  codeDigest String   @unique @map("code_digest") @db.Char(64)
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("code_reservations")
+}
+
+model Permission {
+  id        String   @id @default(uuid()) @db.Uuid
+  role      Role
+  module    String   @db.VarChar(50)
+  canView   Boolean  @default(false) @map("can_view")
+  canWrite  Boolean  @default(false) @map("can_write")
+  canModify Boolean  @default(false) @map("can_modify")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([role, module])
+  @@map("permissions")
+}
+
+model SchoolClass {
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String              @db.VarChar(80)
+  grade        Int?
+  academicYear String              @map("academic_year") @db.VarChar(20)
+  /// Set when a finished year's class is archived: hidden from everyday lists, history kept.
+  archivedAt   DateTime?           @map("archived_at")
+  sections     Section[]
+  subjects     Subject[]
+  assignments  TeacherAssignment[]
+  notices      Notice[]
+  exams        Exam[]
+  files        LearningFile[]
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  @@unique([name, academicYear])
+  @@map("school_classes")
+}
+
+model Section {
+  id              String              @id @default(uuid()) @db.Uuid
+  name            String              @db.VarChar(50)
+  classId         String              @map("class_id") @db.Uuid
+  classTeacherId  String?             @map("class_teacher_id") @db.Uuid
+  schoolClass     SchoolClass         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  students        User[]
+  classTeacher    User?               @relation("SectionClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+  assignments     TeacherAssignment[]
+  notices         Notice[]
+  files           LearningFile[]
+  attendance      AttendanceRecord[]
+  timetable       TimetableEntry[]
+  info            SectionInfo?
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  @@unique([classId, name])
+  @@map("sections")
+}
+
+model Subject {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @db.VarChar(100)
+  code        String?             @db.VarChar(30)
+  classId     String              @map("class_id") @db.Uuid
+  mt1MaxMarks Float               @default(100) @map("mt1_max_marks")
+  hyMaxMarks  Float               @default(100) @map("hy_max_marks")
+  mt2MaxMarks Float               @default(100) @map("mt2_max_marks")
+  schoolClass SchoolClass         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assignments TeacherAssignment[]
+  timetable   TimetableEntry[]
+  exams       Exam[]
+  termMarks   TermMark[]
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  @@unique([classId, name])
+  @@unique([classId, code])
+  @@map("subjects")
+}
+
+model TeacherAssignment {
+  id          String      @id @default(uuid()) @db.Uuid
+  teacherId   String      @map("teacher_id") @db.Uuid
+  classId     String      @map("class_id") @db.Uuid
+  sectionId   String?     @map("section_id") @db.Uuid
+  subjectId   String?     @map("subject_id") @db.Uuid
+  scopeKey    String      @unique @map("scope_key") @db.VarChar(200)
+  teacher     User        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  section     Section?    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subject     Subject?    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@index([teacherId])
+  @@index([classId, sectionId, subjectId])
+  @@map("teacher_assignments")
+}
+
+model Notice {
+  id             String       @id @default(uuid()) @db.Uuid
+  title          String       @db.VarChar(160)
+  body           String       @db.Text
+  scope          NoticeScope
+  recipientRoles Role[]       @default([]) @map("recipient_roles")
+  classId        String?      @map("class_id") @db.Uuid
+  sectionId      String?      @map("section_id") @db.Uuid
+  studentId      String?      @map("student_id") @db.Uuid
+  authorId       String       @map("author_id") @db.Uuid
+  /// Pinned notices sort to the top of everyone's list.
+  pinned         Boolean      @default(false)
+  /// After this moment the notice disappears for its audience (the author and leadership still see it, marked expired).
+  expiresAt      DateTime?    @map("expires_at")
+  attachmentKey  String?      @map("attachment_key") @db.VarChar(100)
+  attachmentName String?      @map("attachment_name") @db.VarChar(255)
+  attachmentMime String?      @map("attachment_mime") @db.VarChar(100)
+  attachmentSize Int?         @map("attachment_size")
+  reads          NoticeRead[]
+  schoolClass    SchoolClass? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  section        Section?     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student        User?        @relation("NoticeStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  author         User         @relation("NoticeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@index([scope, classId, sectionId, studentId])
+  @@index([createdAt])
+  @@index([pinned, expiresAt])
+  @@map("notices")
+}
+
+/// Read receipt: one row per user per notice, written the first time the notice is seen.
+model NoticeRead {
+  id       String   @id @default(uuid()) @db.Uuid
+  noticeId String   @map("notice_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  readAt   DateTime @default(now()) @map("read_at")
+  notice   Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([noticeId, userId])
+  @@index([userId])
+  @@map("notice_reads")
+}
+
+/// What happened to a student at academic-year rollover (history, and protection against promoting twice).
+model PromotionRecord {
+  id            String          @id @default(uuid()) @db.Uuid
+  studentId     String          @map("student_id") @db.Uuid
+  fromYear      String          @map("from_year") @db.VarChar(20)
+  toYear        String          @map("to_year") @db.VarChar(20)
+  fromClassName String          @map("from_class_name") @db.VarChar(80)
+  toClassName   String?         @map("to_class_name") @db.VarChar(80)
+  sectionName   String?         @map("section_name") @db.VarChar(50)
+  percentage    Float?
+  passed        Boolean?
+  action        PromotionAction
+  overridden    Boolean         @default(false)
+  decidedById   String?         @map("decided_by_id") @db.Uuid
+  student       User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@unique([studentId, fromYear])
+  @@index([fromYear, toYear])
+  @@map("promotion_records")
+}
+
+model Exam {
+  id          String      @id @default(uuid()) @db.Uuid
+  title       String      @db.VarChar(120)
+  classId     String      @map("class_id") @db.Uuid
+  subjectId   String      @map("subject_id") @db.Uuid
+  createdById String      @map("created_by_id") @db.Uuid
+  maxMarks    Float       @map("max_marks")
+  category    ExamCategory @default(EXAM)
+  examDate    DateTime    @map("exam_date")
+  schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("ExamCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  marks       Mark[]
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@index([classId, examDate])
+  @@index([subjectId])
+  @@map("exams")
+}
+
+model Mark {
+  id        String   @id @default(uuid()) @db.Uuid
+  examId    String   @map("exam_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  score     Float
+  comment   String?  @db.VarChar(500)
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student   User     @relation("StudentMarks", fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([examId, studentId])
+  @@index([studentId, createdAt])
+  @@map("marks")
+}
+
+model TermMark {
+  id           String   @id @default(uuid()) @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  academicYear String   @map("academic_year") @db.VarChar(20)
+  mt1Mark      Float?   @map("mt1_mark")
+  hyMark       Float?   @map("hy_mark")
+  mt2Mark      Float?   @map("mt2_mark")
+  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([studentId, subjectId, academicYear])
+  @@index([subjectId, academicYear])
+  @@map("term_marks")
+}
+
+model LearningFile {
+  id           String       @id @default(uuid()) @db.Uuid
+  title        String       @db.VarChar(160)
+  description  String?      @db.VarChar(4000)
+  kind         FileKind     @default(MATERIAL)
+  // A task can be posted with instructions only, so the attachment fields are optional.
+  originalName String?      @map("original_name") @db.VarChar(255)
+  storageKey   String?      @unique @map("storage_key") @db.VarChar(100)
+  mimeType     String?      @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int?         @map("size_bytes")
+  dueAt        DateTime?    @map("due_at")
+  points       Float?
+  topic        String?      @db.VarChar(80)
+  allowLate    Boolean      @default(true) @map("allow_late")
+  classId      String?      @map("class_id") @db.Uuid
+  sectionId    String?      @map("section_id") @db.Uuid
+  uploaderId   String       @map("uploader_id") @db.Uuid
+  schoolClass  SchoolClass? @relation(fields: [classId], references: [id], onDelete: Restrict)
+  section      Section?     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  uploader     User         @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  submissions  TaskSubmission[]
+
+  @@index([kind, classId, sectionId, createdAt])
+  @@map("learning_files")
+}
+
+model TaskSubmission {
+  id           String           @id @default(uuid()) @db.Uuid
+  fileId       String           @map("file_id") @db.Uuid
+  studentId    String           @map("student_id") @db.Uuid
+  originalName String?          @map("original_name") @db.VarChar(255)
+  storageKey   String?          @unique @map("storage_key") @db.VarChar(100)
+  mimeType     String?          @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int?             @map("size_bytes")
+  note         String?          @db.VarChar(1000)
+  textResponse String?          @map("text_response") @db.Text
+  status       SubmissionStatus @default(SUBMITTED)
+  grade        Float?
+  feedback     String?          @db.VarChar(1000)
+  submittedAt  DateTime         @default(now()) @map("submitted_at")
+  gradedById   String?          @map("graded_by_id") @db.Uuid
+  gradedAt     DateTime?        @map("graded_at")
+  file         LearningFile     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  student      User             @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedBy     User?            @relation("SubmissionGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  comments     SubmissionComment[]
+
+  @@unique([fileId, studentId])
+  @@index([studentId, status])
+  @@map("task_submissions")
+}
+
+model SubmissionComment {
+  id           String         @id @default(uuid()) @db.Uuid
+  submissionId String         @map("submission_id") @db.Uuid
+  authorId     String         @map("author_id") @db.Uuid
+  body         String         @db.VarChar(1000)
+  submission   TaskSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  author       User           @relation("SubmissionCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@index([submissionId, createdAt])
+  @@map("submission_comments")
+}
+
+model TaskTemplate {
+  id          String       @id @default(uuid()) @db.Uuid
+  creatorId   String       @map("creator_id") @db.Uuid
+  title       String       @db.VarChar(160)
+  description String?      @db.VarChar(4000)
+  points      Float?
+  topic       String?      @db.VarChar(80)
+  allowLate   Boolean      @default(true) @map("allow_late")
+  durationDays Int?        @map("duration_days")
+  creator     User         @relation("TemplateCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@index([creatorId])
+  @@map("task_templates")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType @default(GENERAL)
+  // HIGH = needs attention now (e.g. a task due within hours). Drives the urgent chime and toast on the client.
+  priority  NotificationPriority @default(NORMAL)
+  title     String           @db.VarChar(160)
+  body      String?          @db.VarChar(1000)
+  link      String?          @db.VarChar(300)
+  // When the task or exam this is about falls due. The app turns it into a live urgency dot, so the colour
+  // keeps changing as the deadline gets closer. Null for notifications that are not about a deadline.
+  dueAt     DateTime?        @map("due_at")
+  isRead    Boolean          @default(false) @map("is_read")
+  // Lets a recurring job (due-soon reminders) say "I already told this person about this" without a lookup.
+  dedupeKey String?          @map("dedupe_key") @db.VarChar(120)
+  user      User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([userId, isRead, createdAt])
+  @@unique([userId, dedupeKey])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  actorId    String?     @map("actor_id") @db.Uuid
+  actorName  String      @map("actor_name") @db.VarChar(100)
+  actorRole  Role?       @map("actor_role")
+  action     AuditAction
+  entityType String      @map("entity_type") @db.VarChar(50)
+  entityId   String?     @map("entity_id") @db.VarChar(100)
+  summary    String      @db.VarChar(500)
+  metadata   Json?
+  actor      User?       @relation("UserAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+
+/// One row per student per school day, written by the section's teacher.
+model AttendanceRecord {
+  id        String           @id @default(uuid()) @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  sectionId String           @map("section_id") @db.Uuid
+  date      DateTime         @db.Date
+  /// 0 = whole-day register; 1..12 = a single teaching period.
+  period    Int              @default(0)
+  status    AttendanceStatus
+  remark    String?          @db.VarChar(200)
+  markedById String?         @map("marked_by_id") @db.Uuid
+  student   User             @relation("AttendanceStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  section   Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  markedBy  User?            @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  @@unique([studentId, date, period])
+  @@index([sectionId, date, period])
+  @@map("attendance_records")
+}
+
+/// Staff attendance: teachers check themselves in/out; leadership can correct or mark it.
+model StaffAttendance {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  checkInAt  DateTime?        @map("check_in_at")
+  checkOutAt DateTime?        @map("check_out_at")
+  remark     String?          @db.VarChar(200)
+  markedById String?          @map("marked_by_id") @db.Uuid
+  user       User             @relation("StaffAttendanceUser", fields: [userId], references: [id], onDelete: Cascade)
+  markedBy   User?            @relation("StaffAttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@unique([userId, date])
+  @@index([date])
+  @@map("staff_attendance")
+}
+
+
+/// Class-level academic information a class teacher keeps for their own section
+/// (routine, syllabus, exam notes, remarks). Everyone in the section can read it.
+model SectionInfo {
+  id          String   @id @default(uuid()) @db.Uuid
+  sectionId   String   @unique @map("section_id") @db.Uuid
+  routine     String?  @db.Text
+  syllabus    String?  @db.Text
+  examNotes   String?  @map("exam_notes") @db.Text
+  remarks     String?  @db.Text
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  section     Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  updatedBy   User?    @relation("SectionInfoUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("section_info")
+}
+
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// The school's bell schedule: period 1..12 with start and end times (24-hour "HH:MM").
+model TimetablePeriod {
+  number    Int      @id
+  label     String?  @db.VarChar(40)
+  startTime String   @map("start_time") @db.VarChar(5)
+  endTime   String   @map("end_time") @db.VarChar(5)
+  isBreak   Boolean  @default(false) @map("is_break")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("timetable_periods")
+}
+
+/// One recurring weekly slot of a section: day of week (0 = Sunday ... 6 = Saturday) x period number.
+model TimetableEntry {
+  id           String   @id @default(uuid()) @db.Uuid
+  sectionId    String   @map("section_id") @db.Uuid
+  dayOfWeek    Int      @map("day_of_week")
+  periodNumber Int      @map("period_number")
+  subjectId    String?  @map("subject_id") @db.Uuid
+  teacherId    String?  @map("teacher_id") @db.Uuid
+  room         String?  @db.VarChar(40)
+  section      Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subject      Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacher      User?    @relation("TimetableTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  substitutions TimetableSubstitution[]
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([sectionId, dayOfWeek, periodNumber])
+  @@index([teacherId, dayOfWeek, periodNumber])
+  @@map("timetable_entries")
+}
+
+/// A one-day change to a weekly slot: another teacher takes it, or the period is cancelled.
+model TimetableSubstitution {
+  id           String         @id @default(uuid()) @db.Uuid
+  entryId      String         @map("entry_id") @db.Uuid
+  date         DateTime       @db.Date
+  substituteId String?        @map("substitute_id") @db.Uuid
+  cancelled    Boolean        @default(false)
+  note         String?        @db.VarChar(200)
+  createdById  String?        @map("created_by_id") @db.Uuid
+  entry        TimetableEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  substitute   User?          @relation("SubstituteTeacher", fields: [substituteId], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@unique([entryId, date])
+  @@index([date])
+  @@map("timetable_substitutions")
+}
+
+/// A staff member's request to be away for whole days. Approved leave shows up when arranging substitutions.
+model StaffLeave {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  fromDate    DateTime    @map("from_date") @db.Date
+  toDate      DateTime    @map("to_date") @db.Date
+  reason      String      @db.VarChar(300)
+  status      LeaveStatus @default(PENDING)
+  decidedById String?     @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime?   @map("decided_at")
+  decisionNote String?    @map("decision_note") @db.VarChar(300)
+  user        User        @relation("LeaveApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy   User?       @relation("LeaveDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@index([userId, fromDate])
+  @@index([status])
+  @@map("staff_leaves")
+}
