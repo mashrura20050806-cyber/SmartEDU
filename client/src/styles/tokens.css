@@ -1,0 +1,43 @@
+/* Design tokens used by the shared components (styles/components.css). Colours that already exist
+   in index.css / theme.css (--ink, --muted, --line, --surface, --green-*) are reused, not redefined. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+
+  /* Chart series: distinguishable without relying on colour alone (lines also get different markers). */
+  --chart-1: #2f7d57;
+  --chart-2: #c0752b;
+  --chart-3: #3b6fb6;
+  --chart-4: #9a4f9a;
+  --chart-5: #b3372f;
+  --chart-6: #5d6b64;
+  --chart-grid: #e4ebe5;
+  --chart-axis: #75877d;
+
+  --trend-up: #2f7d57;
+  --trend-flat: #6b7a72;
+  --trend-down: #b3372f;
+  --attention: #b3372f;
+}
+
+:root[data-theme='dark'] {
+  --chart-1: #7fc79f;
+  --chart-2: #e0a15e;
+  --chart-3: #7fa9e0;
+  --chart-4: #c995c9;
+  --chart-5: #ee8a83;
+  --chart-6: #9fb0a7;
+  --chart-grid: #243a30;
+  --chart-axis: #94a99c;
+
+  --trend-up: #7fc79f;
+  --trend-flat: #9fb0a7;
+  --trend-down: #ee8a83;
+  --attention: #ee8a83;
+}
